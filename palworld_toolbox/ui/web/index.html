@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Palworld Toolbox</title>
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" id="brand-logo" alt="" />
+        <div class="brand-copy">
+          <div class="brand-title" id="brand-title">帕鲁工具箱</div>
+          <div class="brand-sub" id="brand-sub"></div>
+        </div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-footer">
+        <div class="status-chip" id="sidebar-status"></div>
+        <label id="lang-label"></label>
+        <div class="select" id="lang-select"></div>
+        <div class="version-pill" id="brand-version">v0.0.1</div>
+      </div>
+    </aside>
+    <main class="workspace">
+      <header class="page-header">
+        <div class="page-heading">
+          <div class="page-icon" id="page-icon"></div>
+          <div>
+            <h1 id="page-title"></h1>
+            <p id="page-subtitle"></p>
+          </div>
+        </div>
+        <div class="page-actions" id="page-actions"></div>
+      </header>
+      <section id="page-overview" class="page"></section>
+      <section id="page-breeding" class="page hidden"></section>
+      <section id="page-paldex" class="page hidden"></section>
+      <section id="page-items" class="page hidden"></section>
+      <section id="page-technology" class="page hidden"></section>
+      <section id="page-map" class="page hidden"></section>
+      <section id="page-settings" class="page hidden"></section>
+    </main>
+  </div>
+  <div id="overlay-root"></div>
+  <script src="./vendor/leaflet/leaflet.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

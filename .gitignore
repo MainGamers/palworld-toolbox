@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+.venv-build/
+venv/
+env/
+ENV/
+
+# PyInstaller / packaging
+build/
+dist/
+*.exe
+*.dll
+*.pkg
+*.pyz
+
+# Local caches and extracted game data
+.cache/
+_tmp_research/
+data/
+output/
+backup/
+save_backups/
+**/output/
+**/backup/
+**/save_backups/
+
+# Game copyrighted binaries must never be committed
+**/*.pak
+**/*.utoc
+**/*.ucas
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+.DS_Store
