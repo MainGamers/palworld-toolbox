@@ -4,7 +4,7 @@
 
 ## 入口
 
-- `dist/PalworldToolbox-<版本号>.exe`：独立桌面窗口程序（当前初始版本 `0.0.1`）
+- `dist/PalworldToolbox-<版本号>.exe`：独立桌面窗口程序（当前版本 `0.0.2`）
 - `start_dev.bat`：始终用 Python 源码启动
 - `start_toolbox.bat`：优先启动已打包 exe
 - `python palworld_toolbox.py --scan`：检测本机游戏

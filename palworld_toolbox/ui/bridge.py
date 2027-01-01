@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from ..storage import StorageSettings
 from .. import __version__
 from ..breeding.query import BreedingCalculator
 from ..i18n import current_locale, current_preference, load_strings, set_locale
@@ -13,7 +14,7 @@ from ..service import ToolboxService
 from ..watch import InstallWatcher
 
 
-class PalworldBridge:
+class PalworldBridge(StorageSettings):
     def __init__(self, service: Optional[ToolboxService] = None) -> None:
         self._window: Any = None
         self._service = service or ToolboxService()
@@ -353,9 +354,12 @@ class PalworldBridge:
             import webview
 
             dialog_type = getattr(getattr(webview, "FileDialog", None), "SAVE", getattr(webview, "SAVE_DIALOG", 30))
+            folder = self._storage_folders()["backup"]
+            folder.mkdir(parents=True, exist_ok=True)
             chosen = self._dialog_path(
                 self._window.create_file_dialog(
                     dialog_type,
+                    directory=str(folder),
                     save_filename="PalworldToolbox-data.zip",
                     file_types=("ZIP (*.zip)",),
                 )

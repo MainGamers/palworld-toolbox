@@ -54,8 +54,8 @@ def _pal(source_key: str, **kwargs):
 
 class TestPalworldToolbox(unittest.TestCase):
     def test_version_and_exe_name(self) -> None:
-        self.assertEqual(__version__, "0.0.1")
-        self.assertEqual(packaged_exe_filename(), "PalworldToolbox-0.0.1.exe")
+        self.assertEqual(__version__, "0.0.2")
+        self.assertEqual(packaged_exe_filename(), "PalworldToolbox-0.0.2.exe")
 
     def test_i18n_locales(self) -> None:
         self.assertEqual(SUPPORTED_LOCALES, ("zh-CN", "ja", "en"))
@@ -332,7 +332,7 @@ class TestPalworldToolbox(unittest.TestCase):
             root = Path(tmp)
             shared_exe_dir = root / "SharedTools"
             shared_exe_dir.mkdir()
-            fake_exe = shared_exe_dir / "PalworldToolbox-0.0.1.exe"
+            fake_exe = shared_exe_dir / "PalworldToolbox-0.0.2.exe"
             fake_exe.write_bytes(b"")
             fake_local = root / "LocalAppData"
 

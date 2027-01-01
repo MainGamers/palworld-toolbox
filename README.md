@@ -35,3 +35,7 @@ python -m unittest discover -s tests -v
 使用 Windows x64 和 Python 3.14。将已核对的 [CUE4Parse](https://github.com/FabianFG/CUE4Parse) 及转换库依赖放在 `palworld_toolbox/vendor/cue4parse/`，或以 `CUE4PARSE_LIB_DIR` 指定目录。默认还会查找构建机的 `%LOCALAPPDATA%\cue4parse\libs`。依赖版本以 `palworld_toolbox/vendor/cue4parse.sha256.json` 为准，共 66 个文件，缺失或不匹配会阻止构建。仓库未存储这些本机二进制文件。
 
 运行 `python build_desktop.py`。成品从内嵌目录加载解析库。发布前需在安装了受支持游戏版本的机器上，指定全新 `PALWORLD_TOOLBOX_DATA_DIR` 执行一次完整提取并检查地图、图标和配种。另需核对第三方组件、映射与素材的再分发许可。
+
+## 设置 → 本地数据
+
+打开运行数据或备份目录，查看各类文件占用的空间。清理缓存保留配置和备份。清除全部本地数据默认保留备份，勾选删除备份后还需单独确认。退出程序时执行，退出前可以取消。仅清理本工具管理的文件，旧版程序旁的原文件会保留。清理缓存保留图鉴。清除全部数据会删除已提取或导入的图鉴，请先导出 ZIP。备份目录之外的 ZIP 不会被清理。

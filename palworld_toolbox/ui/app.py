@@ -121,3 +121,4 @@ def launch_app(*, debug: bool = False) -> None:
         debug=debug,
     )
     bridge.stop_background()
+    bridge._finish_cleanup()

@@ -17,7 +17,7 @@ const state = {
   strings: {},
   locale: "zh-CN",
   preference: "system",
-  version: "0.0.1",
+  version: "0.0.2",
   logo: "",
   mapBackground: "",
   uiIcons: { elements: {}, work: {} },
@@ -949,6 +949,10 @@ function renderSettings() {
         </div>
       </div>
     </div>`;
+  const storage = document.createElement("div");
+  storage.id = "local-storage";
+  $("page-settings").querySelector(".settings-grid").append(storage);
+  window.mountStorage?.();
   mountLanguageSelect($("settings-lang"), state.preference);
   $("save-path").onclick = async () => { await api().set_install_dir($("install-dir").value.trim()); await pollStatus(); };
   $("redetect").onclick = async () => { await api().detect_install(); await pollStatus(); };

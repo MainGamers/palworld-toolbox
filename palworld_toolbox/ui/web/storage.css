@@ -1,0 +1,39 @@
+.disk-card, #disk-dialog {
+  --disk-accent: #83c9ff;
+  color: #f3eee6;
+  background: #141f30;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  text-align: left;
+}
+.disk-card { margin: 16px 0; padding: 18px 22px; min-width: 0; }
+.disk-card .disk-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.disk-card .disk-line:first-child { font-size: 17px; }
+.disk-card b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.disk-card button, #disk-dialog > button, #disk-settings {
+  font: inherit; color: var(--disk-accent, #a7ccff); padding: 6px 13px;
+  border: 1px solid #ffffff29; border-radius: 8px; background: #ffffff08; cursor: pointer;
+}
+.disk-card button { font-size: 13px; }
+.disk-card button:hover:not(:disabled), #disk-settings:hover, #disk-dialog > button:hover { background: #ffffff19; }
+.disk-card button:disabled { opacity: .48; cursor: default; }
+.disk-card button.disk-danger { color: #ffaba0; border-color: #ffaba05c; }
+.disk-card .disk-meter { display: flex; height: 7px; background: #ffffff15; border-radius: 5px; overflow: hidden; margin: 15px 0 9px; }
+.disk-data { --segment: var(--disk-accent); }
+.disk-backup { --segment: #7ad9bc; }
+.disk-cache { --segment: #ac9aed; }
+.disk-meter > div, .disk-legend span::before { background: var(--segment); }
+.disk-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.disk-card .disk-legend { margin-bottom: 12px; font-size: 13px; gap: 8px 20px; }
+.disk-card .disk-folder { border-top: 1px solid #ffffff15; padding: 7px 0; }
+.disk-folder span { flex: 1; min-width: 80px; overflow-wrap: anywhere; color: #c3c2c5; user-select: text; font-size: 13px; }
+.disk-card .disk-info { margin: 10px 0; color: #cbcacf; font-size: 13px; }
+.disk-card label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.disk-card label input { appearance: auto; width: 16px; height: 16px; accent-color: #cf7159; }
+.disk-actions { margin-top: 14px; }
+#disk-settings { margin: 10px 14px; }
+#disk-dialog { margin: auto; width: min(740px, 92vw); padding: 18px; max-height: 90vh; overflow: auto; }
+#disk-dialog::backdrop { background: #0009; }
+#disk-dialog > button { float: right; }
+#disk-dialog .disk-card { clear: both; border: 0; margin: 0; }
