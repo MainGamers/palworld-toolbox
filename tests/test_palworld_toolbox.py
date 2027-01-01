@@ -274,10 +274,10 @@ class TestPalworldToolbox(unittest.TestCase):
             (src / "maps").mkdir()
             (src / "icons").mkdir()
             (src / "catalog.json").write_text(
-                json.dumps({"catalogVersion": 8, "pals": [], "technologies": [], "counts": {"bounties": 1}}),
+                json.dumps({"catalogVersion": 8, "pals": [{"id": "a"}], "technologies": [{"id": "b"}], "counts": {"bounties": 1}}),
                 encoding="utf-8",
             )
-            (src / "meta.json").write_text(json.dumps({"build_id": "1"}), encoding="utf-8")
+            (src / "meta.json").write_text(json.dumps({"build_id": "1", "path": "private", "counts": {"bounties": 0}}), encoding="utf-8")
             (src / "raw" / "technology.json").write_text("[]", encoding="utf-8")
             bundle = Path(tmp) / "data.zip"
             export_cache_bundle(src, bundle)
@@ -285,6 +285,43 @@ class TestPalworldToolbox(unittest.TestCase):
             self.assertEqual(result["catalog"]["catalogVersion"], 8)
             self.assertTrue((dest / "raw" / "technology.json").is_file())
             self.assertTrue((dest / "meta.json").is_file())
+
+            meta = json.loads((dest / "meta.json").read_text(encoding="utf-8"))
+            self.assertNotIn("path", meta)
+            self.assertEqual(meta["counts"], {"bounties": 1})
+
+    def test_invalid_bundle_keeps_existing_data(self) -> None:
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "current"
+            dest.mkdir()
+            catalog = dest / "catalog.json"
+            catalog.write_text("old")
+            bundle = Path(tmp) / "bad.zip"
+            for entry in ("../escape", "raw/../../evil", "C:/file", "icons/plugin.dll", "maps/file:stream.png", "meta.json"):
+                with zipfile.ZipFile(bundle, "w") as archive:
+                    archive.writestr("catalog.json", "{}")
+                    archive.writestr(entry, "{}")
+                with self.assertRaises(ValueError):
+                    import_cache_bundle(bundle, dest)
+                self.assertEqual(catalog.read_text(), "old")
+
+    def test_extractor_dependencies(self) -> None:
+        import io
+        from unittest import mock
+        from palworld_toolbox.extract import runtime
+        with mock.patch.object(runtime, "is_frozen", return_value=True):
+            self.assertEqual(runtime.cue4parse_lib_candidates(), [runtime.vendor_dir() / "cue4parse"])
+        with mock.patch.object(runtime, "find_cue4parse_libs", return_value=Path(".")), \
+                mock.patch.dict("sys.modules", {"pythonnet": mock.Mock(load=mock.Mock(side_effect=RuntimeError))}):
+            with self.assertRaisesRegex(runtime.ExtractError, "dotnet_missing"):
+                runtime.load_runtime()
+        import gzip
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(runtime, "data_dir", return_value=Path(tmp)), \
+                mock.patch.object(runtime, "urlopen", return_value=io.BytesIO(gzip.compress(b"invalid"))):
+            with self.assertRaisesRegex(runtime.ExtractError, "codec_failed"):
+                runtime._codec("zlib-ng2.dll")
+            self.assertFalse(list(Path(tmp).rglob("*.dll")))
 
     def test_frozen_paths_isolated_and_legacy_migration(self) -> None:
         import os

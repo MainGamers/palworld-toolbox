@@ -160,8 +160,9 @@ function renderNav() {
 }
 
 function statusText(status) {
-  if (!status.installed) return t("overview.notInstalled");
+  if (!status.installed && status.hasCatalog && !status.error) return t("overview.cached");
   if (status.reason === "pak_missing") return t("overview.pakMissing");
+  if (!status.installed) return t("overview.notInstalled");
   if (status.state === "extracting") return t("overview.extracting");
   if (status.error) return t(`error.${status.error}`) !== `error.${status.error}` ? t(`error.${status.error}`) : status.error;
   if (!status.hasCatalog) return t("overview.needsExtract");
@@ -178,7 +179,8 @@ function updateSidebarStatus() {
 }
 
 async function startExtract() {
-  if (!api()) return;
+  if (!api() || state.status?.state === "extracting") return;
+  if (!window.confirm(t("overview.extractHint"))) return;
   await api().refresh_catalog();
   await pollStatus();
 }
@@ -189,7 +191,7 @@ function extractBanner() {
     return `<div class="extract-banner"><div><strong>${t("overview.extracting")}</strong><div class="progress home-progress"><span style="width:${s.percent || 0}%"></span></div></div></div>`;
   }
   if (!s.hasCatalog) {
-    return `<div class="extract-banner"><div><strong>${t("overview.needsExtract")}</strong><p class="muted">${t("overview.extractHint")}</p></div><button class="btn" data-extract>${t("overview.extract")}</button></div>`;
+    return `<div class="extract-banner"><div><strong>${escapeHtml(statusText(s))}</strong><p class="muted">${t("overview.extractHint")}</p></div><button class="btn" data-extract>${t("overview.extract")}</button></div>`;
   }
   return "";
 }
@@ -968,7 +970,10 @@ function renderSettings() {
     statusEl.textContent = t("settings.importOk");
     state.status = result.status || await api().get_status();
     state.map.payload = null;
+    state.mapBackground = (await api().get_bootstrap()).mapBackground || "";
     await loadCatalogData();
+    renderSettings();
+    $("settings-data-status").textContent = t("settings.importOk");
     updateSidebarStatus();
   };
   bindExtractButtons($("page-settings"));
@@ -1432,6 +1437,7 @@ async function pollStatus() {
     await loadMap();
   }
   if (state.page === "overview") renderOverview();
+  if (state.page === "settings" && (previous.state !== state.status.state || previous.error !== state.status.error)) renderSettings();
   if (!ready && ["breeding", "paldex", "items", "technology", "map"].includes(state.page) && previous.state !== state.status.state) {
     showPage(state.page);
   }
@@ -1441,11 +1447,7 @@ async function boot() {
   const ready = () => window.pywebview && window.pywebview.api;
   if (!ready()) {
     window.addEventListener("pywebviewready", boot, { once: true });
-    if (window.PALWORLD_HTTP_API) {
-      window.pywebview = { api: window.PALWORLD_HTTP_API };
-    } else {
-      return;
-    }
+    return;
   }
   document.addEventListener("click", (ev) => {
     if (state.picker.open && !ev.target.closest(".picker-float, [data-open-picker]")) closePicker();

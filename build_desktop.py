@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import venv
@@ -36,7 +35,7 @@ def _has_build_deps(python: Path) -> bool:
     if not python.is_file():
         return False
     res = subprocess.run(
-        [str(python), "-c", "import PyInstaller, webview"],
+        [str(python), "-c", "import PyInstaller, webview, PIL, pythonnet"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -69,10 +68,6 @@ def build() -> Path:
         raise SystemExit(f"未找到工作区共用图标：{WORKSPACE_ICON}")
 
     python = ensure_build_python()
-    for leftover in (ROOT / "build", ROOT / "dist"):
-        if leftover.exists():
-            shutil.rmtree(leftover)
-
     _run([str(python), "-m", "PyInstaller", "--noconfirm", "--clean", str(SPEC)])
     if not DIST_EXE.is_file():
         raise SystemExit(f"打包完成但未找到输出文件：{DIST_EXE}")

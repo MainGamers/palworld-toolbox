@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -11,14 +12,15 @@ from .cache import (
     cache_path_for,
     latest_successful_cache,
     mark_success,
+    replace_cache,
     read_meta,
 )
 from .cache_bundle import export_cache_bundle, import_cache_bundle
 from .paths import cache_dir
 from .catalog import CATALOG_VERSION, build_catalog, load_catalog
 from .detect import DetectedInstall, detect_palworld, save_custom_install_dir
-from .extract.icons import extract_ui_icons, item_icons_ready, ui_icons_ready
-from .extract.pipeline import extract_game_data
+from .extract.icons import item_icons_ready, ui_icons_ready
+from .extract.worker import run_extractor
 from .extract.runtime import ExtractError
 from .extract.textures import ensure_display_maps
 
@@ -148,12 +150,12 @@ class ToolboxService:
             install = self.install()
             dest = cache_path_for(install) if install.installed else (self._catalog_dir or (cache_dir() / "imported"))
             dest = Path(dest)
-        result = import_cache_bundle(Path(src_zip), dest)
-        catalog = self._prepare_catalog_dir(dest) or result.get("catalog")
-        self._catalog = catalog
-        self._catalog_dir = dest
-        self._status.update({"state": "ready", "percent": 100, "message": "ready", "error": "", "stale": False})
-        return {"status": self.status(), "manifest": result.get("manifest") or {}}
+            result = import_cache_bundle(Path(src_zip), dest)
+            catalog = self._prepare_catalog_dir(dest) or result.get("catalog")
+            self._catalog = catalog
+            self._catalog_dir = dest
+            self._status.update({"state": "ready", "percent": 100, "message": "ready", "error": "", "stale": False})
+            return {"status": self.status(), "manifest": result.get("manifest") or {}}
 
     def set_custom_dir(self, folder: Optional[str]) -> Dict[str, Any]:
         save_custom_install_dir(folder)
@@ -197,22 +199,15 @@ class ToolboxService:
                 def progress(message: str, percent: int) -> None:
                     self._status.update({"message": message, "percent": percent, "state": "extracting"})
 
-                extract_game_data(install.pak_path, dest, progress=progress)
-                catalog = build_catalog(dest)
-                if install.pak_path:
-                    from .extract.runtime import mount_pak
-
-                    provider = mount_pak(install.pak_path.parent)
-                    extract_ui_icons(
-                        provider,
-                        dest,
-                        pals=catalog.get("pals"),
-                        technologies=catalog.get("technologies"),
-                        items=catalog.get("items"),
-                        progress=progress,
-                    )
-                ensure_display_maps(dest)
-                mark_success(install, {"counts": catalog.get("counts")})
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=dest.parent.parent) as tmp:
+                    stage = Path(tmp) / "catalog"
+                    run_extractor(install.pak_path, stage, progress)
+                    catalog = load_catalog(stage)
+                    if not catalog:
+                        raise ExtractError("extract_failed")
+                    mark_success(install, {"counts": catalog.get("counts")}, dest=stage)
+                    replace_cache(stage, dest)
                 self._catalog = catalog
                 self._catalog_dir = dest
                 self._status.update({"state": "ready", "percent": 100, "message": "ready", "error": "", "stale": False})

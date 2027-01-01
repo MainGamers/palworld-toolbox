@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import io
 import os
+import tempfile
+from urllib.request import urlopen
+import zipfile
 from pathlib import Path
 import sys
 from typing import Any, Optional
 
-from ..paths import data_dir, vendor_dir
+from ..paths import data_dir, is_frozen, vendor_dir
 
 _PROVIDER: Any = None
 _PROVIDER_KEY: Optional[str] = None
@@ -18,21 +24,17 @@ class ExtractError(RuntimeError):
 
 
 def cue4parse_lib_candidates() -> list[Path]:
-    local = Path(os.environ.get("LOCALAPPDATA", "")) / "cue4parse" / "libs"
-    return [
-        vendor_dir() / "cue4parse",
-        data_dir() / "vendor" / "cue4parse",
-        local,
-        Path(r"D:\Tools\pal-v11-probe\cli"),
-    ]
+    paths = [vendor_dir() / "cue4parse"]
+    if not is_frozen():
+        if os.getenv("CUE4PARSE_LIB_DIR"):
+            paths.insert(0, Path(os.environ["CUE4PARSE_LIB_DIR"]))
+        if os.getenv("LOCALAPPDATA"):
+            paths.append(Path(os.environ["LOCALAPPDATA"]) / "cue4parse" / "libs")
+    return paths
 
 
 def mappings_candidates() -> list[Path]:
-    return [
-        vendor_dir() / "Mappings.usmap",
-        data_dir() / "vendor" / "Mappings.usmap",
-        Path(os.environ.get("TEMP", ".")) / "palworld-probe" / "Mappings.usmap",
-    ]
+    return [vendor_dir() / "Mappings.usmap"]
 
 
 def find_mappings() -> Path:
@@ -44,7 +46,9 @@ def find_mappings() -> Path:
 
 def find_cue4parse_libs() -> Path:
     for path in cue4parse_lib_candidates():
-        if (path / "CUE4Parse.dll").is_file():
+        if all((path / name).is_file() for name in (
+            "CUE4Parse.dll", "CUE4Parse-Conversion.dll", "CUE4Parse-Natives.dll", "Newtonsoft.Json.dll"
+        )):
             return path
     raise ExtractError("cue4parse_missing")
 
@@ -64,41 +68,64 @@ def load_runtime() -> Path:
         sys.path.append(lib_str)
     import pythonnet
 
-    pythonnet.load("coreclr")
-    import clr
-
-    clr.AddReference("CUE4Parse")
-    clr.AddReference("CUE4Parse-Conversion")
-    clr.AddReference("Newtonsoft.Json")
+    try:
+        pythonnet.load("coreclr", runtime_config=str(vendor_dir() / "extractor.runtimeconfig.json"))
+    except Exception as exc:
+        raise ExtractError("dotnet_missing") from exc
+    try:
+        import clr
+        for name in ("CUE4Parse", "CUE4Parse-Conversion", "Newtonsoft.Json"):
+            clr.AddReference(str(libs / (name + ".dll")))
+    except Exception as exc:
+        raise ExtractError("cue4parse_missing") from exc
     return libs
 
 
+# 对应 CUE4Parse 的 Windows x64 上游发布物。校验解压后的 DLL，拒绝载入未校验的临时文件。
+_CODECS = {
+    "oodle-data-shared.dll": (
+        "https://github.com/WorkingRobot/OodleUE/releases/download/2026-06-04-1357/clang-cl-x64-release.zip",
+        "cba19529d0a3b5ec9c630e95652af01e123ae29a34a8a5f7507f5bcf23d9e82b",
+    ),
+    "zlib-ng2.dll": (
+        "https://github.com/NotOfficer/Zlib-ng.NET/releases/download/1.0.0/zlib-ng2.dll.gz",
+        "454be2f3d10f804ace577198401431db5e95d0286b59589bc28a40085388e7c2",
+    ),
+}
+
+
+def _codec(name: str) -> Path:
+    url, digest = _CODECS[name]
+    target = data_dir() / "vendor" / digest / name
+    if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == digest:
+        return target
+    with urlopen(url, timeout=45) as response:
+        raw = io.BytesIO(response.read(8 * 1024 * 1024))
+    if url.endswith(".zip"):
+        with zipfile.ZipFile(raw) as archive, archive.open("bin/" + name) as stream:
+            payload = stream.read(2 * 1024 * 1024)
+    else:
+        with gzip.GzipFile(fileobj=raw) as stream:
+            payload = stream.read(2 * 1024 * 1024)
+    if hashlib.sha256(payload).hexdigest() != digest:
+        raise ExtractError("codec_failed")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        stage = Path(tmp) / name
+        stage.write_bytes(payload)
+        stage.replace(target)
+    return target
+
+
 def _init_compression() -> None:
-    from CUE4Parse.Compression import OodleHelper, ZlibHelper
-
-    temp = Path(os.environ.get("TEMP", "."))
-    oodle_name = str(OodleHelper.OodleFileName)
-    zlib_name = str(ZlibHelper.DLL_NAME)
-    search = [
-        temp / oodle_name,
-        data_dir() / "vendor" / oodle_name,
-        vendor_dir() / oodle_name,
-        Path.cwd() / oodle_name,
-    ]
-    oodle_path = next((p for p in search if p.is_file()), temp / oodle_name)
-    if not oodle_path.is_file():
-        OodleHelper.DownloadOodleDll(str(oodle_path))
-    OodleHelper.Initialize(str(oodle_path))
-
-    zlib_search = [
-        temp / zlib_name,
-        data_dir() / "vendor" / zlib_name,
-        vendor_dir() / zlib_name,
-    ]
-    zlib_path = next((p for p in zlib_search if p.is_file()), temp / zlib_name)
-    if not zlib_path.is_file():
-        ZlibHelper.DownloadDll(str(zlib_path))
-    ZlibHelper.Initialize(str(zlib_path))
+    try:
+        from CUE4Parse.Compression import OodleHelper, ZlibHelper
+        OodleHelper.Initialize(str(_codec("oodle-data-shared.dll")))
+        ZlibHelper.Initialize(str(_codec("zlib-ng2.dll")))
+        if OodleHelper.Instance is None or ZlibHelper.Instance is None:
+            raise ExtractError("codec_failed")
+    except Exception as exc:
+        raise ExtractError("codec_failed") from exc
 
 
 def mount_pak(pak_dir: Path) -> Any:

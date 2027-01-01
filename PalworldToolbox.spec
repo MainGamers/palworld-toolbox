@@ -3,6 +3,9 @@
 
 from pathlib import Path
 import sys
+import hashlib
+import json
+import os
 
 from PyInstaller.utils.hooks import collect_all
 
@@ -19,10 +22,22 @@ WORKSPACE_ICON = next(
 if not WORKSPACE_ICON.is_file():
     raise SystemExit(f"未找到应用图标：{WORKSPACE_ICON}")
 
+vendor = ROOT / "palworld_toolbox" / "vendor"
+dlls = json.loads((vendor / "cue4parse.sha256.json").read_text(encoding="utf-8"))
+libs = Path(os.environ.get("CUE4PARSE_LIB_DIR") or vendor / "cue4parse").resolve()
+if not (libs / "CUE4Parse.dll").is_file() and not os.environ.get("CUE4PARSE_LIB_DIR"):
+    libs = Path(os.environ["LOCALAPPDATA"]) / "cue4parse" / "libs"
+for filename, digest in dlls.items():
+    path = libs / filename
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise SystemExit(f"提取依赖缺失或版本不符：{path}，请检查 CUE4PARSE_LIB_DIR")
+
 datas = [
     ("palworld_toolbox/ui/web", "palworld_toolbox/ui/web"),
     ("palworld_toolbox/locales", "palworld_toolbox/locales"),
-    ("palworld_toolbox/vendor", "palworld_toolbox/vendor"),
+    *((str(vendor / name), "palworld_toolbox/vendor") for name in
+      ("Mappings.usmap", "extractor.runtimeconfig.json", "CUE4Parse-LICENSE.txt", "cue4parse.sha256.json")),
+    *((str(libs / name), "palworld_toolbox/vendor/cue4parse") for name in dlls),
     (str(WORKSPACE_ICON), "."),
 ]
 binaries = []
@@ -57,6 +72,16 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+# 即使后续新增资源目录，也禁止把游戏文件、存档、备份和本机缓存打入单文件。
+for member, source, _ in [*a.datas, *a.binaries]:
+    for entry in (Path(member), Path(source)):
+        parts = {part.lower() for part in entry.parts}
+        name = entry.name.lower()
+        if (parts & {"backup", "save_backups", "cache"}
+                or name.startswith(("regulation.bin", "data0.bdt"))
+                or any(ext in Path(name).suffixes for ext in (".sl2", ".co2", ".pak", ".utoc", ".ucas"))):
+            raise SystemExit(f"禁止分发的文件：{member}")
+
 pyz = PYZ(a.pure)
 
 exe = EXE(

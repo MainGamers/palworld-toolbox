@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import shutil
+import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -12,7 +14,7 @@ from .paths import cache_dir
 
 
 def cache_key(install: DetectedInstall) -> str:
-    if install.build_id:
+    if install.build_id and str(install.build_id).isascii() and str(install.build_id).isdigit():
         return str(install.build_id)
     if install.pak_path:
         fp = pak_fingerprint(install.pak_path)
@@ -72,15 +74,15 @@ def latest_successful_cache() -> Optional[Path]:
     root = cache_dir()
     if not root.is_dir():
         return None
-    candidates = [p for p in root.iterdir() if p.is_dir() and (p / "catalog.json").is_file()]
+    candidates = [p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".") and (p / "catalog.json").is_file()]
     if not candidates:
         return None
     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return candidates[0]
 
 
-def mark_success(install: DetectedInstall, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    path = cache_path_for(install)
+def mark_success(install: DetectedInstall, extra: Optional[Dict[str, Any]] = None, *, dest: Optional[Path] = None) -> Dict[str, Any]:
+    path = dest or cache_path_for(install)
     payload = current_fingerprint(install)
     payload["extracted_at"] = datetime.now(timezone.utc).isoformat()
     payload["install_dir"] = str(install.install_dir) if install.install_dir else ""
@@ -88,3 +90,20 @@ def mark_success(install: DetectedInstall, extra: Optional[Dict[str, Any]] = Non
         payload.update(extra)
     write_meta(path, payload)
     return payload
+
+
+def replace_cache(stage: Path, dest: Path) -> None:
+    """只替换已验证的目录，失败时把原目录放回。"""
+    previous = dest.parent / f".previous-{uuid.uuid4().hex}"
+    if dest.exists():
+        if dest.is_symlink() or not dest.is_dir():
+            raise ValueError("invalid_cache")
+        dest.rename(previous)
+    try:
+        stage.rename(dest)
+    except OSError:
+        if previous.exists():
+            previous.rename(dest)
+        raise
+    if previous.exists():
+        shutil.rmtree(previous, ignore_errors=True)
